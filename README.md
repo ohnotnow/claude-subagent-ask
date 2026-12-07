@@ -2,7 +2,7 @@
 
 A Claude Code mod that asks before Claude starts a subagent, and says yes on your behalf if you don't answer within five minutes.
 
-Most subagent runs are fine. Now and then one isn't: a big accessibility sweep halfway through a session, say, which re-reads files the main agent already has and roughly doubles the token bill. This gives you a chance to say no without leaving the session stuck if you've wandered off to a meeting.
+Most subagent runs are fine. Now and then one isn't: a big accessibility sweep halfway through a session. This gives you a chance to say no without leaving the session stuck if you've wandered off to a meeting.
 
 ## What it does
 
