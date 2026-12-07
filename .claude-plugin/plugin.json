@@ -1,6 +1,6 @@
 {
   "name": "subagent-gate",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Ask before each subagent runs; allow it automatically after five minutes with no answer",
   "author": { "name": "ohnotnow" },
   "license": "MIT",

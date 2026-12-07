@@ -9,14 +9,14 @@ Most subagent runs are fine. Now and then one isn't: a big accessibility sweep h
 When Claude calls the Agent tool, the call is held and a line appears above the prompt:
 
 ```
-Subagent general-purpose: a11y sweep of the web UI  [ Allow ] [ Deny ]  auto-allow in 4:59
+Subagent general-purpose: a11y sweep of the web UI 1: Allow 2: Deny auto-allow in 4:59
 ```
 
 - **Allow**, or five minutes with no answer, lets the subagent run.
 - **Deny** refuses the call and tells Claude: "The user declined this subagent run. Do not retry it or find another way round it: stop and ask the user why, then carry on with what they say." So you get asked, rather than Claude quietly working round you.
 - If the mod itself fails, the call goes ahead. It never leaves a session stuck.
 
-Click the buttons, or give the band the keyboard (click it, or ctrl+x then tab) and press `y` or `n`.
+Press `1` to allow or `2` to deny while the prompt is empty. If you've already started typing, give the band the keyboard first with ctrl+x then tab. Mouse clicks don't reach the buttons in a standard terminal session.
 
 `web-fetch` and `claude-code-guide` subagents run without asking, as they're just lookups.
 

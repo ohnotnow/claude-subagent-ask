@@ -106,15 +106,16 @@ export const register: Register = on => {
             <Button
               key={`allow-${one.id}`}
               label="Allow"
-              variant="primary"
-              hotkey={index === 0 ? 'y' : undefined}
+              plain
+              hotkey={index === 0 ? '1' : undefined}
               onPress={choose(one.id, 'allow')}
             />
             <Text> </Text>
             <Button
               key={`deny-${one.id}`}
               label="Deny"
-              hotkey={index === 0 ? 'n' : undefined}
+              plain
+              hotkey={index === 0 ? '2' : undefined}
               onPress={choose(one.id, 'deny')}
             />
             <Text dimColor> auto-allow in {countdown(one.deadline - t)}</Text>
