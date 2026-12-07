@@ -3,6 +3,7 @@ export type Pending = {
   description: string
   agentType: string
   deadline: number
+  answer?: 'allow' | 'deny'
 }
 
 declare module 'claude-code' {

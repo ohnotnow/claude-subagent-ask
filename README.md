@@ -6,20 +6,17 @@ Most subagent runs are fine. Now and then one isn't: a big accessibility sweep h
 
 ## What it does
 
-When Claude calls the Agent tool, the call is held and a panel opens:
+When Claude calls the Agent tool, the call is held and a line appears above the prompt:
 
 ```
-Subagent general-purpose: a11y sweep of the web UI
-[ Allow ] [ Deny ]  auto-allow in 4:59
+Subagent general-purpose: a11y sweep of the web UI  [ Allow ] [ Deny ]  auto-allow in 4:59
 ```
 
 - **Allow**, or five minutes with no answer, lets the subagent run.
 - **Deny** refuses the call and tells Claude: "The user declined this subagent run. Do not retry it or find another way round it: stop and ask the user why, then carry on with what they say." So you get asked, rather than Claude quietly working round you.
 - If the mod itself fails, the call goes ahead. It never leaves a session stuck.
 
-Click the buttons, or press `y` or `n` while the panel has the keyboard (it takes it when the prompt is empty; otherwise click it, or ctrl+x then tab).
-
-The panel needs a wide terminal: Claude Code only opens a panel the mod asks for on its own from 144 columns. In a narrower terminal there's nowhere to show it, so the call goes ahead straight away.
+Click the buttons, or give the band the keyboard (click it, or ctrl+x then tab) and press `y` or `n`.
 
 `web-fetch` and `claude-code-guide` subagents run without asking, as they're just lookups.
 

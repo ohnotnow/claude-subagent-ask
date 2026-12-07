@@ -1,4 +1,12 @@
+import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
+
+const BAND = {
+  plugin: 'subagent-gate',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: true, bodyColumns: 100 },
+} as const
 
 const AGENT = {
   tool: 'Agent',
@@ -7,56 +15,36 @@ const AGENT = {
   tool_use_id: 'toolu_01abc',
 } as const
 
-const PANE = {
-  plugin: 'subagent-gate',
-  component: 'Pane',
-  requestId: 'subagent-gate-toolu_01abc',
-  surface: 'terminal',
-  props: {
-    title: 'Subagent waiting',
-    isFocused: true,
-    bodyColumns: 60,
-    placement: 'dock',
-    scroll: { offset: 0, bodyRows: 10 },
-    view: {},
-  },
-} as const
-
-// Stands in for the engine's pane: `ui.open` with `wait` resolves when
-// `ui.close` is called, carrying the close's value.
-const fakePane = (on: Parameters<Parameters<typeof test>[1]>[1]) => {
-  let closeWith: ((value: unknown) => void) | undefined
-  let early: { value: unknown } | undefined
-  on('ui.open', () =>
-    new Promise(resolve => {
-      closeWith = value => resolve({ value: { isPlaced: true, origin: { kind: 'plugin' }, value } })
-      if (early) closeWith(early.value)
-    }),
-  )
-  on('ui.close', (_, e) => {
-    if (closeWith) closeWith(e.value)
-    else early = { value: e.value }
-    return { value: undefined }
+// The engine beneath the mod. Each `sleep 1` waits until the test calls
+// `wake()` (at once if `isAwake`), and each clock read moves time on by
+// `step` milliseconds.
+const engine = (on: On, step = 1000, isAwake = false) => {
+  let t = 1000
+  let wake = () => {}
+  const awake = isAwake ? Promise.resolve() : new Promise<void>(resolve => (wake = resolve))
+  const sleeps = { count: 0, wake: () => wake() }
+  on('clock.now', () => ({ value: (t += step) }))
+  on('process.run', async () => {
+    sleeps.count += 1
+    await awake
+    return {
+      value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+    }
   })
-}
-
-const quiet = (on: Parameters<Parameters<typeof test>[1]>[1]) => {
-  on('clock.now', () => ({ value: 1000 }))
-  on('clock.every', () => new Promise(() => undefined))
   on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: '' } }))
   on('tool.call', () => ({ result: 'ran' }))
+  return sleeps
 }
 
 test('Deny refuses the call and tells the model to ask why', async ($, on) => {
-  quiet(on)
-  fakePane(on)
-  on('clock.after', () => new Promise(() => undefined))
+  const sleeps = engine(on)
 
   const call = $.tool.call(AGENT)
-  const ui = await $.ui.mount(PANE as never)
+  const ui = await $.ui.mount(BAND as never)
 
   expect((await ui.find({ type: 'Text', text: /a11y sweep/ }))?.text).toContain('a11y sweep')
-  await ui.press({ key: 'deny' })
+  await ui.press({ key: 'deny-toolu_01abc' })
+  sleeps.wake()
 
   const result = await call
   expect(result.deny).toContain('ask the user why')
@@ -64,13 +52,12 @@ test('Deny refuses the call and tells the model to ask why', async ($, on) => {
 })
 
 test('Allow lets the call through', async ($, on) => {
-  quiet(on)
-  fakePane(on)
-  on('clock.after', () => new Promise(() => undefined))
+  const sleeps = engine(on)
 
   const call = $.tool.call(AGENT)
-  const ui = await $.ui.mount(PANE as never)
-  await ui.press({ key: 'allow' })
+  const ui = await $.ui.mount(BAND as never)
+  await ui.press({ key: 'allow-toolu_01abc' })
+  sleeps.wake()
 
   const result = await call
   expect(result.deny).toBeUndefined()
@@ -78,41 +65,25 @@ test('Allow lets the call through', async ($, on) => {
   await ui.unmount()
 })
 
+test('no answer: the call waits out the five minutes, then runs', async ($, on) => {
+  // Ten seconds a clock read: five minutes pass after about 30 sleeps.
+  const sleeps = engine(on, 10_000, true)
+
+  const result = await $.tool.call(AGENT)
+  expect(result.deny).toBeUndefined()
+  expect(result.result).toBe('ran')
+  expect(sleeps.count).toBeGreaterThan(20)
+})
+
 test('a web-fetch subagent runs without asking or notifying', async ($, on) => {
   let notified = false
-  let opened = false
   on('http.fetch', () => {
     notified = true
     return { value: { status: 200, ok: true, headers: {}, text: '' } }
-  })
-  on('ui.open', () => {
-    opened = true
-    return { value: { isPlaced: true } }
   })
   on('tool.call', () => ({ result: 'ran' }))
 
   const result = await $.tool.call({ ...AGENT, subagent_type: 'web-fetch' })
   expect(result.deny).toBeUndefined()
   expect(notified).toBe(false)
-  expect(opened).toBe(false)
-})
-
-test('no answer before the timer runs out lets the call through', async ($, on) => {
-  quiet(on)
-  fakePane(on)
-  on('clock.after', () => ({ value: undefined }))
-
-  const result = await $.tool.call(AGENT)
-  expect(result.deny).toBeUndefined()
-  expect(result.result).toBe('ran')
-})
-
-test('with nowhere to show the pane, the call runs', async ($, on) => {
-  quiet(on)
-  on('clock.after', () => new Promise(() => undefined))
-  on('ui.open', () => ({ value: { isPlaced: false, reason: 'terminal 100 columns, needs 144' } }))
-  on('ui.close', () => ({ value: undefined }))
-
-  const result = await $.tool.call(AGENT)
-  expect(result.deny).toBeUndefined()
 })

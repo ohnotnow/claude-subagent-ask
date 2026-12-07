@@ -10,10 +10,10 @@ const NOTIFY_URL = 'http://127.0.0.1:8765/heythere'
 const DENIED =
   'The user declined this subagent run. Do not retry it or find another way round it: ' +
   'stop and ask the user why, then carry on with what they say.'
-const PANE_PREFIX = 'subagent-gate-'
 
+// The answer is written here by the band's buttons, and read by the waiting hook.
 const pending = atom({ plugin: 'subagent-gate', key: 'pending' } as const, [], {
-  shape: 'pending-1',
+  shape: 'pending-2',
 })
 const now = atom({ plugin: 'subagent-gate', key: 'now' } as const, 0)
 
@@ -22,23 +22,20 @@ const countdown = (ms: number): string => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-// Pane ids allow only letters, digits, _ and -, up to 64 characters.
-const paneId = (toolUseId: string): string =>
-  (PANE_PREFIX + toolUseId.replace(/[^A-Za-z0-9_-]/g, '')).slice(0, 64)
-
 export const register: Register = on => {
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
     const agentType = e.subagent_type ?? 'general-purpose'
     if (ALWAYS_ALLOWED.has(agentType)) {
       return next(e)
     }
-    const id = paneId(e.tool_use_id)
+    const id = e.tool_use_id
     const started = await $.clock.now()
+    const deadline = started + WAIT_MS
 
     await update($, now, () => started)
     await update($, pending, list => [
       ...list,
-      { id, description: e.description, agentType, deadline: started + WAIT_MS },
+      { id, description: e.description, agentType, deadline },
     ])
 
     void $.http
@@ -52,73 +49,77 @@ export const register: Register = on => {
       })
       .catch(() => undefined)
 
-    const tick = $.clock.every(1000, () => {
-      void $.clock.now().then(t => update($, now, () => t))
-    })
-
-    // A hook's own time is capped (10 to 40 seconds), so it can't simply sit on
-    // a promise for five minutes. Waiting on a pane's close doesn't count
-    // against that cap, as it waits on a person. The buttons and the timer
-    // each close the pane with their answer.
-    const opening = $.ui.open({ id, title: 'Subagent waiting', focus: true, wait: true })
-    const timer = $.clock.after(WAIT_MS, () => {
-      void $.ui.close({ id, value: 'timeout' })
-    })
-    const closed = await opening.finally(() => {
-      timer.cancel()
-      tick.cancel()
-    })
+    // A hook's own time is capped (10 to 40 seconds), and awaiting a plain
+    // promise or a $.clock wait counts against it. Time spent waiting on other
+    // $ calls doesn't (up to 20 minutes on tool.call), so the hook waits by
+    // running `sleep 1` and checking for an answer in between.
+    let choice: 'allow' | 'deny' | 'timeout' | 'aborted' = 'timeout'
+    for (;;) {
+      if (next.signal.aborted) {
+        choice = 'aborted'
+        break
+      }
+      const mine = (await read($, pending)).find(one => one.id === id)
+      if (mine?.answer) {
+        choice = mine.answer
+        break
+      }
+      const t = await $.clock.now()
+      await update($, now, () => t)
+      if (t >= deadline) {
+        break
+      }
+      await $.process.run(['sleep', '1'], { timeoutMs: 5000 })
+    }
 
     await update($, pending, list => list.filter(one => one.id !== id))
 
-    if (!closed.isPlaced) {
-      // Nowhere to show it (too narrow, or no screen): close it and let the call run.
-      await $.ui.close({ id })
-      return next(e)
-    }
-    if (closed.value === 'deny') {
+    if (choice === 'deny') {
       return { deny: DENIED }
     }
-    if (next.signal.aborted) {
+    if (choice === 'aborted') {
       return { deny: 'The subagent call was interrupted before it started.' }
     }
 
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  on('ui.render', { component: 'Pane' }, async ($, e, next) => {
-    const list: Pending[] = await read($, pending)
-    const one = list.find(item => item.id === e.requestId)
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const list: Pending[] = (await read($, pending)).filter(one => !one.answer)
 
-    if (!one) {
+    if (list.length === 0 || e.props.hasSurvey) {
       return next(e)
     }
 
     const { Box, Button, Text } = $.ui.resolve(e)
     const t = await read($, now)
+    const choose = (id: string, choice: 'allow' | 'deny') => () =>
+      update($, pending, all => all.map(one => (one.id === id ? { ...one, answer: choice } : one)))
 
     return (
       <Box flexDirection="column">
-        <Text>
-          Subagent <Text bold>{one.agentType}</Text>: {one.description}
-        </Text>
-        <Box>
-          <Button
-            key="allow"
-            label="Allow"
-            variant="primary"
-            hotkey="y"
-            onPress={() => $.ui.close({ id: one.id, value: 'allow' })}
-          />
-          <Text> </Text>
-          <Button
-            key="deny"
-            label="Deny"
-            hotkey="n"
-            onPress={() => $.ui.close({ id: one.id, value: 'deny' })}
-          />
-          <Text dimColor> auto-allow in {countdown(one.deadline - t)}</Text>
-        </Box>
+        {list.map((one, index) => (
+          <Box key={one.id}>
+            <Text>
+              Subagent <Text bold>{one.agentType}</Text>: {one.description}{' '}
+            </Text>
+            <Button
+              key={`allow-${one.id}`}
+              label="Allow"
+              variant="primary"
+              hotkey={index === 0 ? 'y' : undefined}
+              onPress={choose(one.id, 'allow')}
+            />
+            <Text> </Text>
+            <Button
+              key={`deny-${one.id}`}
+              label="Deny"
+              hotkey={index === 0 ? 'n' : undefined}
+              onPress={choose(one.id, 'deny')}
+            />
+            <Text dimColor> auto-allow in {countdown(one.deadline - t)}</Text>
+          </Box>
+        ))}
       </Box>
     )
   })
