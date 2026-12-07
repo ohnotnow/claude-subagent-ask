@@ -6,7 +6,7 @@ import type { Pending } from '../types'
 const WAIT_MS = 5 * 60 * 1000
 // Subagent types that run without asking: cheap lookups, not real work.
 const ALWAYS_ALLOWED = new Set(['web-fetch', 'claude-code-guide'])
-const NOTIFY_URL = 'http://127.0.0.1:8001/notify'
+const NOTIFY_URL = 'http://127.0.0.1:8765/heythere'
 const DENIED =
   'The user declined this subagent run. Do not retry it or find another way round it: ' +
   'stop and ask the user why, then carry on with what they say.'
@@ -47,9 +47,7 @@ export const register: Register = on => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: 'Subagent waiting',
-          message: `${agentType}: ${e.description}. Auto-allows in 5 minutes.`,
-          sound: 'Ping',
+          message: `Subagent waiting. ${agentType}: ${e.description}. Auto-allows in ${WAIT_MS / 60000} minutes.`,
         }),
         timeoutMs: 5000,
       })

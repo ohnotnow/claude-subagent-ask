@@ -42,7 +42,7 @@ Everything you'd want to change is a constant at the top of `hooks/register.tsx`
 
 - `WAIT_MS`: how long to wait before auto-allowing.
 - `ALWAYS_ALLOWED`: subagent types that never ask.
-- `NOTIFY_URL`: when a subagent is waiting, the mod POSTs `{"title", "message", "sound"}` as JSON here, to pop up a desktop notification. It points at a small local notifier on port 8001 that you almost certainly don't have. If nothing is listening the request just fails quietly, so it's harmless, but swap in your own endpoint or delete the `$.http.fetch` call.
+- `NOTIFY_URL`: when a subagent is waiting, the mod POSTs `{"message": "..."}` as JSON here. It points at the `/heythere` endpoint of [Blether](https://github.com/ohnotnow/blether), which reads the message out loud. If nothing is listening the request just fails quietly, so it's harmless, but swap in your own endpoint or delete the `$.http.fetch` call.
 
 Fork the repo, change what you like, and install from your fork. To try changes from a local folder: `claude --plugin-dir /path/to/your/copy`.
 
