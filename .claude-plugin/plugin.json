@@ -1,0 +1,8 @@
+{
+  "name": "subagent-gate",
+  "version": "0.1.0",
+  "description": "Ask before each subagent runs; allow it automatically after five minutes with no answer",
+  "author": { "name": "ohnotnow" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

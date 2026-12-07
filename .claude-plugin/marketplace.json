@@ -1,0 +1,6 @@
+{
+  "name": "claude-subagent-ask",
+  "description": "A Claude Code mod that asks before subagents run, and auto-allows after five minutes",
+  "owner": { "name": "ohnotnow" },
+  "plugins": [{ "name": "subagent-gate", "source": "./" }]
+}
